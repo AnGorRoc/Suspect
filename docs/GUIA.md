@@ -159,6 +159,10 @@ Necesita Discord abierto en el PC, con la actividad compartida. Suspect Classic 
 
 ## Preguntas frecuentes
 
+- [¿Por qué sigue funcionando Native al cerrar el juego?](#por-qué-sigue-funcionando-native-al-cerrar-el-juego)
+- [¿Dónde está el archivo de ajustes de Native?](#dónde-está-el-archivo-de-ajustes-de-native)
+- [¿Puedo generar fotogramas con una RTX 30?](#puedo-generar-fotogramas-con-una-rtx-30)
+- [¿Debo ejecutar comandos que me pasan en los comentarios?](#debo-ejecutar-comandos-que-me-pasan-en-los-comentarios)
 - [¿Qué motor estoy usando?](#qué-motor-estoy-usando)
 - [¿Pierdo mis partidas al actualizar?](#pierdo-mis-partidas-al-actualizar)
 - [¿Puedo traer mis ajustes de otro launcher?](#puedo-traer-mis-ajustes-de-otro-launcher)
@@ -238,7 +242,27 @@ Sí, cuando ya hayas jugado una vez desde el launcher. Para el escritorio, usa *
 
 Suspect Classic prepara los shaders, y puede tardar 30 minutos o más. Mientras el contador avance, déjalo terminar. Si se para, dinos el último paso que ves y cuánto tiempo estuvo parado.
 
-Suspect Native crea los programas del juego en tu PC, a partir de tus propios archivos del juego. Es largo y puede seguir en el segundo arranque. En la única serie que hemos medido (Ryzen 5 5600X, RTX 3070), el primero tardó unos 12,5 minutos y el segundo unos 13 más, después de que parásemos la compilación en segundo plano. Sin nada pendiente, los siguientes tardaron de 7 a 9 segundos. En tu PC puede tardar más o menos. Cuando cierras el juego, Native compila los pipelines que faltan, y el launcher lo dice mientras dura.
+Suspect Native crea los programas del juego en tu PC, a partir de tus propios archivos del juego. Es largo y puede seguir en el segundo arranque. En la única serie que hemos medido (Ryzen 5 5600X, RTX 3070), el primero tardó unos 12,5 minutos y el segundo unos 13 más, después de que parásemos la compilación en segundo plano. Sin nada pendiente, los siguientes tardaron de 7 a 9 segundos. En tu PC puede tardar más o menos.
+
+### ¿Por qué sigue funcionando Native al cerrar el juego?
+
+En la columna de línea de comandos del Administrador de tareas puede aparecer `suspect-native.exe native-later`. Después de la primera partida o de pulsar **Jugar ya**, pueden quedar pipelines por preparar. El proceso espera a que el juego lleve unos diez segundos cerrado antes de empezar. Si dejas abierto el launcher, verás el estado. Al volver a jugar se interrumpe el trabajo en segundo plano y se conserva lo ya preparado.
+
+Si [la misma ruta sigue dando tirones](https://github.com/DKSus17/Suspect/issues/55) cuando desaparece el aviso, conserva la caché. Indica qué motor usas, si aparece un mensaje de compilación con cada tirón y si se repite al pasar dos veces por el mismo punto.
+
+### ¿Dónde está el archivo de ajustes de Native?
+
+Cierra el juego. Si usas la carpeta de datos predeterminada de Windows, pulsa **Win + R** y abre `%LOCALAPPDATA%\Suspect\native\home\data\7952987A`. Encontrarás `settings.ini` junto a la carpeta `saves`. Para cambiar los ajustes de Native, usa **F1** dentro del juego. En la 3.0.1, los perfiles de **Gráficos** del launcher, incluido **PS5 Pro** en tarjetas compatibles, configuran Classic.
+
+### ¿Puedo generar fotogramas con una RTX 30?
+
+En Classic, prueba **F10 → NVIDIA y escalado → Generación de fotogramas** a **2×** con el generador en **Auto**. Classic usa MVFG en las RTX 20 y 30. También puedes elegir AMD FSR. En Native, si faltan archivos, ve a **Gráficos → Archivos de DLSS y FSR → Descargar**. En **F1** puedes elegir la generación experimental de FSR. Native 3.0.1 no incluye XeSS. El escalado DLSS y la generación de fotogramas de NVIDIA tienen requisitos distintos.
+
+Si [solo aparece 2×](https://github.com/DKSus17/Suspect/issues/76), indica el motor, la gráfica, el generador, los Hz de la pantalla y el ajuste de sincronización vertical. Aclara si faltan los multiplicadores superiores o si puedes elegirlos pero no se activan.
+
+### ¿Debo ejecutar comandos que me pasan en los comentarios?
+
+No pegues órdenes que descarguen y ejecuten scripts aunque el comentario mencione tu equipo exacto o prometa limpiar la caché. Denuncia el comentario en GitHub. Si se cierra el juego, usa **Herramientas → Diagnóstico → Informe para compartir → Crear ZIP**. Revisa el informe antes de compartirlo en privado. No publiques volcados de memoria.
 
 ### ¿Por qué se preparan los shaders otra vez?
 
