@@ -65,6 +65,10 @@ every release of ours that has the file, as `Suspect-Native-<version>-source.zip
 `native/vibration.patch`, `native/identity.patch`, `native/switches.py` and `native/names.py` in this program's source, and Darner's own source is at https://git.gtahub.st/TrustNo1/Darner
 (tag `v2026.12.25.01`). How to build it is in `scripts/build-native.ps1`.
 
+**Depth of field (after 3.0.1).** `native/focus.patch` changes the Native renderer to respect an existing
+depth-of-field override. Thanks to Smiiiles for the report and reproduction in
+[issue #60](https://github.com/DKSus17/Suspect/issues/60).
+
 **Its licence and credits.** Darner's `LICENSE`, `NOTICE.md`, `CREDITS.md` and `THIRD-PARTY-NOTICES.md`, and the
 `LICENSE` and `THIRD-PARTY.md` of the TrueKeys in it, go with the file word for word (the build puts them in
 `licenses`). They are the complete list, and they win over this summary. The projects they name:
