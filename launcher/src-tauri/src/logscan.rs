@@ -134,6 +134,19 @@ fn level_of(line: &str) -> Option<&str> {
     (stamp.len() >= 20 && stamp.ends_with('Z') && stamp.as_bytes()[0].is_ascii_digit()).then(|| words.next()).flatten()
 }
 
+// Native's render/slow.rs emits a per-event line in the world. The periodic
+// "frame N took ..." list can repeat it and also includes loading screens.
+fn hitch_ms(line: &str) -> Option<f64> {
+    if line.contains("hitch: frame interval exceeded") {
+        return after(line, "dt_ms=");
+    }
+    let (_, event) = line.split_once("long frame ")?;
+    let (frame, rest) = event.split_once(": ")?;
+    frame.parse::<u64>().ok()?;
+    let (duration, _) = rest.split_once(" ms, usual ")?;
+    duration.parse::<f64>().ok().filter(|ms| ms.is_finite() && *ms > 0.0)
+}
+
 fn median(mut v: Vec<f64>) -> Option<f64> {
     if v.is_empty() {
         return None;
@@ -162,6 +175,12 @@ impl Scanner {
             _ => {}
         }
         s.streamline_errors += u32::from(streamline_error(line, level));
+        // Native can append the card's memory to the same event.
+        if let Some(ms) = hitch_ms(line) {
+            s.hitches += 1;
+            s.hitches_100 += u32::from(ms > 100.0);
+            s.worst_hitch_ms = s.worst_hitch_ms.max(ms);
+        }
         if let Some(at) = line.find("times between presents over ") {
             let text = &line[at..];
             if let (Some(frames), Some(median_ms)) = (after(text, "presents over"), after(text, "median")) {
@@ -178,12 +197,6 @@ impl Scanner {
             if let Some(w) = self.windows.last_mut().filter(|w| w.presented.is_none()) {
                 w.presented = after(&line[at..], "presented_fps=");
                 w.gpu = after(line, " card_busy_ms=").filter(|&v| v > 0.0);
-            }
-        } else if line.contains("hitch: frame interval exceeded") {
-            if let Some(ms) = after(line, "dt_ms=") {
-                s.hitches += 1;
-                s.hitches_100 += u32::from(ms > 100.0);
-                s.worst_hitch_ms = s.worst_hitch_ms.max(ms);
             }
         } else if line.contains("card memory summary") {
             let (used, budget) = (after(line, " card_mb=").unwrap_or(0.0) as u64, after(line, " budget_mb=").unwrap_or(0.0) as u64);
@@ -272,6 +285,32 @@ mod tests {
         let mut s = Scanner::default();
         log.lines().for_each(|l| s.line(l));
         s.finish()
+    }
+
+    #[test]
+    fn native_counts_world_hitches_once_and_keeps_memory_on_the_same_line() {
+        let s = scan(
+            "2026-12-29T08:24:02.000000Z INFO suspect_pc::render::frames: long frame 73324: 3789.4 ms, usual 33.3; the longest of each kind: waiting for graphics programs 800.0 ms (2), unexplained 2956.1 ms; the card's own in use 6249 MB of a budget of 7099 MB, the PC's shared with the card in use 401 MB\n\
+             frame 73324 took 3789.4 ms and was over at 08:24:02.000000; meanwhile, all threads together: waiting for graphics programs 4700.0 ms (2)\n\
+             long frame 73381: 1429.1 ms, usual 33.4; the longest of each kind: unexplained 1395.7 ms\n\
+             long frame 73382: 100.0 ms, usual 33.4; the longest of each kind: unexplained 66.6 ms\n\
+             long frame 73383: 65.0 ms, usual 33.4; the longest of each kind: unexplained 31.6 ms",
+        );
+        assert_eq!((s.hitches, s.hitches_100, s.worst_hitch_ms), (4, 2, 3789.4));
+        assert_eq!((s.vram_peak_mb, s.vram_budget_mb, s.shared_peak_mb), (6249, 7099, 401));
+    }
+
+    #[test]
+    fn native_ignores_recaps_and_malformed_durations() {
+        let s = scan(
+            "frame 42 took 900.0 ms and was over at 08:24:02.000000\n\
+             long frame 10: 1000 us, usual 33.3\n\
+             long frame X: 250.0 ms, usual 33.3\n\
+             long frame 11: NaN ms, usual 33.3\n\
+             long frame 12: inf ms, usual 33.3\n\
+             long frame 13: -42.1 ms, usual 33.3",
+        );
+        assert_eq!((s.hitches, s.hitches_100, s.worst_hitch_ms), (0, 0, 0.0));
     }
 
     const LOG: &str = "2026-12-16T01:00:00.000000Z  INFO suspect_gpu::host: times between presents over 248 frames: shortest 1.0 ms, median 4.0, 95th percentile 17.2, 99th 17.6, longest 577.0; change\n\
