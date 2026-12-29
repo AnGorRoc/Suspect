@@ -4,9 +4,9 @@
 
 # Frequently asked questions
 
-**Suspect 3.0.1 for Windows** · [Español](GUIA.md#preguntas-frecuentes) · [Troubleshooting](TROUBLESHOOTING.md)
+**Suspect 3.1.1 for Windows** · [Español](GUIA.md#preguntas-frecuentes) · [Troubleshooting](TROUBLESHOOTING.md)
 
-Launcher 3.0.1 works with Suspect Native 3.0.1 and Suspect Classic 3.0.0. Where an answer does not name Suspect Native, it is about Suspect Classic and the launcher: F9, F10, the shaders and the engine's options are Classic's. Suspect Native has its own menu inside the game, on **F1**.
+Launcher 3.1.1 works with Suspect Native 3.1.1 and Suspect Classic 3.1.0. Open **F1** in Native or **F10** in Classic. Unless an answer names Native, it covers Classic and the launcher.
 
 | | |
 | --- | --- |
@@ -14,7 +14,7 @@ Launcher 3.0.1 works with Suspect Native 3.0.1 and Suspect Classic 3.0.0. Where 
 | **Mods** | [How do I install a mod?](#how-do-i-install-a-mod)<br>[Do I have to move my mods after an update?](#do-i-have-to-move-my-mods-after-an-update)<br>[Where is the Insert menu from 2.x?](#where-is-the-insert-menu-from-2x) |
 | **Native and Classic** | [Why does Native keep running after I exit?](#why-does-native-keep-running-after-i-exit)<br>[Where is the Native settings file?](#where-is-the-native-settings-file)<br>[Can I use frame generation on an RTX 30 card?](#can-i-use-frame-generation-on-an-rtx-30-card)<br>[Should I run a command from a support reply?](#should-i-run-a-command-from-a-support-reply) |
 | **Shaders** | [Why is the first launch taking so long?](#why-is-the-first-launch-taking-so-long)<br>[Why is the game preparing shaders again?](#why-is-the-game-preparing-shaders-again)<br>[Why do I see a missing shader-replace folder or an unknown prepare command?](#why-do-i-see-a-missing-shader-replace-folder-or-an-unknown-prepare-command) |
-| **Troubleshooting** | [Missing add-ons after a save transfer](#why-are-add-ons-missing-after-i-copy-a-save)<br>[Missing rain audio](#what-can-i-try-if-rain-is-silent)<br>[Distorted picture in DLSS Balanced](#what-if-only-dlss-balanced-distorts-the-picture) |
+| **Troubleshooting** | [Missing add-ons after a save transfer](#why-are-add-ons-missing-after-i-copy-a-save)<br>[Missing rain audio](#what-can-i-try-if-rain-is-silent)<br>[Antivirus warning about suspect-native](#my-antivirus-warns-about-suspect-native-is-it-a-virus)<br>[Distorted picture in DLSS Balanced](#what-if-only-dlss-balanced-distorts-the-picture) |
 | **Launcher and controls** | [Photo Mode PNGs](#where-are-my-photo-mode-pngs)<br>[Jump and sprint are swapped](#why-does-shift-jump-instead-of-sprinting)<br>[MFG Unlocker status](#does-selecting-an-mfg-unlocker-file-mean-it-loaded) |
 | **Controls** | [Where are the in-game controls?](#where-are-the-in-game-controls)<br>[Can I play on a controller without accidental mouse input?](#can-i-play-on-a-controller-without-accidental-mouse-input)<br>[My keys changed after updating from 1.x. How do I get them back?](#my-keys-changed-after-updating-from-1x-how-do-i-get-them-back)<br>[Do I need Alt for fishing or lockpicking?](#do-i-need-alt-for-fishing-or-lockpicking)<br>[How do I get back to third person?](#how-do-i-get-back-to-third-person) |
 | **Picture** | [What do I need for DLSS 5?](#what-do-i-need-for-dlss-5)<br>[Why do bright signs look washed out or multicolored with DLSS 5?](#why-do-bright-signs-look-washed-out-or-multicolored-with-dlss-5)<br>[Where is Beer RR?](#where-is-beer-rr)<br>[Does the FSR provider change DLSS?](#does-the-fsr-provider-change-dlss)<br>[Why does F10 show two resolutions?](#why-does-f10-show-two-resolutions)<br>[My ultrawide HUD is centered or the output size is wrong](#my-ultrawide-hud-is-centered-or-the-output-size-is-wrong)<br>[Does turning off Frame Generation help with flicker?](#does-turning-off-frame-generation-help-with-flicker)<br>[What can I try if shadows flicker at 4K?](#what-can-i-try-if-shadows-flicker-at-4k)<br>[How can I check for trails with DLSS?](#how-can-i-check-for-trails-with-dlss)<br>[How can I check for jitter in first person?](#how-can-i-check-for-jitter-in-first-person)<br>[How can I report changes in road detail while driving?](#how-can-i-report-changes-in-road-detail-while-driving) |
@@ -125,13 +125,21 @@ If the [same route still stutters](https://github.com/DKSus17/Suspect/issues/55)
 
 ### Where is the Native settings file?
 
-Close the game. With the default Windows data folder, press **Win + R** and open `%LOCALAPPDATA%\Suspect\native\home\data\7952987A`. Look for `settings.ini` beside the `saves` folder. Use **F1** in Native to change settings. The launcher's **Graphics** presets, including **PS5 Pro** on eligible cards, configure Classic in 3.0.1.
+Close the game. With the default Windows data folder, press **Win + R** and open `%LOCALAPPDATA%\Suspect\native\home\data\7952987A`. Look for `settings.ini` beside the `saves` folder. Use **F1** in Native to change settings. Since 3.1.0, select **SUSPECT NATIVE** on the home screen to see its settings and **PS5 Pro** profile in the launcher. For **Series S** or **Series X**, choose the preset in F1 first, then set **Picture → Resolution** again. The preset selects a 16:9 size.
 
 ### Can I use frame generation on an RTX 30 card?
 
-In Classic, try **F10 → NVIDIA and upscaling → Frame Generation** at **2×** with the generator on **Auto**. Classic uses MVFG on RTX 20 and 30 cards. You can also select AMD FSR. In Native, check **Graphics → DLSS and FSR files → Download** for missing files, then use **F1** for experimental FSR frame generation. Native 3.0.1 does not include XeSS. DLSS upscaling and DLSS frame generation have different hardware requirements.
+In Classic, try **F10 → NVIDIA and upscaling → Frame Generation** at **2×** with the generator on **Auto**. Classic uses MVFG on RTX 20 and 30 cards. You can also select AMD FSR. In Native, check **Graphics → DLSS and FSR files → Download** for missing files, then use **F1** for experimental FSR frame generation. Native 3.1.1 does not include XeSS. DLSS upscaling and DLSS frame generation have different hardware requirements.
 
 If [only 2× appears](https://github.com/DKSus17/Suspect/issues/76), report the engine, graphics card, generator, refresh rate and VSync setting. Say whether a higher multiplier is missing or selectable but inactive.
+
+### Why do moving shadows break up in Native?
+
+With [FSR frame generation at 2×](https://github.com/DKSus17/Suspect/issues/109), moving shadows can shimmer even at 1080p. Keep your upscaler and resolution unchanged and turn off only frame generation. Compare the same drive. For missing **lamp** shadows, update Native to [3.1.1](https://github.com/DKSus17/Suspect/releases/tag/v3.1.1) and restart after changing ray-traced local shadows.
+
+### Why does Diagnostics say zero hitches when I felt a freeze?
+
+Launcher 3.1.1 misses [Native’s long frames](https://github.com/DKSus17/Suspect/issues/114). In the Native log, look for `long frame` followed by a frame number and duration in ms. A later summary may repeat the same frame. Share the frame number, duration and what you were doing. Omit file paths and personal details.
 
 ### Should I run a command from a support reply?
 
@@ -151,7 +159,13 @@ Both messages come from an old launcher with a 2.x engine. Update the launcher. 
 
 ### Why are add-ons missing after I copy a save?
 
-A save carries your progress. The launcher checks the selected game folder for **Ultimate Edition** and **Vice City Pack** separately. Each needs its own installed package. Check the folder and the status of both add-ons before changing the save. You do not need to run PowerShell commands from comments. If the launcher detects both packages but items are missing, report which item is missing in [#32](https://github.com/DKSus17/Suspect/issues/32). Keep your save private.
+A save carries your progress. The launcher checks the selected game folder for each of the two add-ons separately. Each needs its own installed package. Check the folder and the status of both add-ons before changing the save. You do not need to run PowerShell commands from comments. If the launcher detects both packages but items are missing, report which item is missing in [#32](https://github.com/DKSus17/Suspect/issues/32). Keep your save private.
+
+### My antivirus warns about suspect-native. Is it a virus?
+
+Suspect Native makes its own program on your PC, from your copy of the game: `native\native\suspect-native.exe` in Suspect's folder. While it is written it is called `suspect-native.new`. It happens at the first start and after some updates. The program is not signed and is new on each PC, so an antivirus may not know it and warn.
+
+Keep your antivirus on. Check first that you got the launcher from [our releases](https://github.com/DKSus17/Suspect/releases) and that [its hash is the one in the list](INSTALLATION.md#choose-your-download). If it is not, do not open it. If it is and the antivirus has taken the file, start Suspect Native again: it makes the file anew. If it is taken again, tell us the antivirus and the exact name it gives to the threat.
 
 ### What can I try if rain is silent?
 
@@ -246,7 +260,9 @@ With upscaling active, the **F10** header shows the internal render size, the ac
 
 ### My ultrawide HUD is centered or the output size is wrong
 
-Choose your picture preset first, then **Match monitor** and **Ultrawide → Auto**. Restart the game. To lower the rendering load, pick a smaller 16:9 size and set **Ultrawide → On**. For several screens, Windows must expose one combined display. Series S can reduce the output size. The engine scales very wide outputs to fit the 16,384-pixel texture limit. Available VRAM can limit practical resolutions.
+**With Suspect Native**, since 3.1.1 the HUD, the menus and the map use the whole width of the picture. In **F1 → Picture**, choose your screen's **Resolution** and leave **Ultrawide compatibility** on **auto**, then restart the game. **Ultrawide UI scale** changes the size of the HUD and menus. If you apply one of the **Presets**, choose your resolution again afterwards: they set a 16:9 one. We have only tried this on a 16:9 screen.
+
+**With Suspect Classic**, choose your picture preset first, then **Match monitor** and **Ultrawide → Auto**. Restart the game. To lower the rendering load, pick a smaller 16:9 size and set **Ultrawide → On**. For several screens, Windows must expose one combined display. Series S can reduce the output size. The engine scales very wide outputs to fit the 16,384-pixel texture limit. Available VRAM can limit practical resolutions.
 
 The radar goes to the edges by default on a native ultrawide output. A saved **Centered** choice takes priority. Try **F10 → Game → HUD Placement → Screen edges**, then restart. If [the HUD is still inset](https://github.com/DKSus17/Suspect/issues/23), tell us which elements are affected and the output size shown in F9.
 
@@ -304,7 +320,7 @@ It needs Discord Desktop with activity sharing on. Suspect Classic also needs Po
 2. Open **Tools → Diagnostics → Report to share** and select **Create ZIP**. Leave out the memory dump.
 3. The reports folder opens automatically. Review the ZIP before sharing it privately. Include the approximate time of the issue, what you were doing and whether it happens again.
 
-The report can include several recent sessions. The launcher filters personal paths and names. Keep raw logs, memory dumps, saves and game files out of public posts. For a [public bug report](https://github.com/DKSus17/Suspect/issues/new?template=01-bug-report.yml), describe the steps and your hardware. A file named `crash.txt` can include normal exit records too.
+The report can include several recent sessions, of Suspect Classic and, since 3.1.1, of Suspect Native too. The launcher filters personal paths and names. Keep raw logs, memory dumps, saves and game files out of public posts. For a [public bug report](https://github.com/DKSus17/Suspect/issues/new?template=01-bug-report.yml), describe the steps and your hardware. A file named `crash.txt` can include normal exit records too.
 
 ---
 
