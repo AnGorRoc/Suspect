@@ -3303,15 +3303,6 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps, right_stick_active: boo
         refresh_cursor();
     }
     let radial_wheel = crate::mouselook::radial_wheel_active();
-    // Show the OS cursor centered on the weapon/radio wheel while it is open so
-    // the player can see where they are aiming, then hide it immediately on close.
-    let wheel_cursor = in_world && !unlocked && radial_wheel;
-    if WHEEL_CURSOR_ACTIVE.swap(wheel_cursor, Relaxed) != wheel_cursor {
-        if wheel_cursor {
-            center_cursor_in_window(hwnd);
-        }
-        refresh_cursor();
-    }
     let rs_mouse = native_eligible && rs_mouse_held;
     crate::mouselook::set_right_stick_override(rs_mouse);
     let true_cinematic = crate::vehicle::is_true_cinematic_camera_active();
@@ -3330,6 +3321,16 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps, right_stick_active: boo
         camera_locked,
         context == StickContext::Radio,
     );
+    // Show the OS cursor centered on the radial weapon wheel while active, confine
+    // it inside a circle slightly smaller than 50% of the screen, and aim along
+    // the center-to-cursor diagonal rather than mouse movement deltas.
+    let wheel_cursor = in_world && !unlocked && pos_mode == 1;
+    if WHEEL_CURSOR_ACTIVE.swap(wheel_cursor, Relaxed) != wheel_cursor {
+        if wheel_cursor {
+            center_cursor_in_window(hwnd);
+        }
+        refresh_cursor();
+    }
     let positional_stick = pos_mode != 0;
     crate::mouselook::set_stick_routed(native_eligible && positional_stick);
     let native = native_eligible && !positional_stick;
@@ -3350,18 +3351,30 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps, right_stick_active: boo
                 let _ = crate::mouselook::take_stick_delta();
             }
         }
-        let delta = if crate::mouselook::installed() {
-            crate::mouselook::take_stick_delta()
-        } else if elapsed >= Duration::from_millis(8) {
-            let displacement = recenter(hwnd, m.centered);
-            let d = if m.centered { displacement.unwrap_or_default() } else { [0, 0] };
-            m.centered = displacement.is_some();
+        if wheel_cursor {
+            if crate::mouselook::installed() {
+                let _ = crate::mouselook::take_stick_delta();
+            }
+            if let Some(stick) = sample_wheel_cursor(hwnd) {
+                m.pos_stick = stick;
+                m.stick = stick;
+            }
+            m.centered = false;
             m.last = Some(now);
-            d
         } else {
-            [0, 0]
-        };
-        m.update_positional_stick(delta, b.sensitivity);
+            let delta = if crate::mouselook::installed() {
+                crate::mouselook::take_stick_delta()
+            } else if elapsed >= Duration::from_millis(8) {
+                let displacement = recenter(hwnd, m.centered);
+                let d = if m.centered { displacement.unwrap_or_default() } else { [0, 0] };
+                m.centered = displacement.is_some();
+                m.last = Some(now);
+                d
+            } else {
+                [0, 0]
+            };
+            m.update_positional_stick(delta, b.sensitivity);
+        }
     } else {
         m.sample_cursor(hwnd, unlocked, now, elapsed, b.sensitivity);
     }
@@ -3640,6 +3653,79 @@ static CURSOR_CAPTURED: AtomicBool = AtomicBool::new(false);
 /// True while the radial weapon/radio wheel is open in-world and the visible OS
 /// cursor should be shown over the wheel.
 static WHEEL_CURSOR_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+/// Diameter of the weapon-wheel cursor confinement circle as a fraction of the
+/// smaller client dimension (slightly under 50% of the screen).
+const WHEEL_CURSOR_DIAMETER_FRAC: f32 = 0.45;
+/// Center deadzone fraction of the wheel cursor radius so opening the wheel at
+/// the exact center does not immediately select an arbitrary slice.
+const WHEEL_CURSOR_DEADZONE_FRAC: f32 = 0.08;
+
+/// Clamps `cursor_client` inside a circle centered on `client_size` with
+/// diameter `WHEEL_CURSOR_DIAMETER_FRAC * min(w, h)`, and computes the virtual
+/// right-stick vector directly from the center-to-cursor diagonal (Y up).
+fn wheel_cursor_stick(cursor_client: [i32; 2], client_size: [i32; 2]) -> ([i32; 2], [f32; 2]) {
+    let [w, h] = client_size;
+    if w <= 0 || h <= 0 {
+        return (cursor_client, [0.0, 0.0]);
+    }
+    let cx = w as f32 * 0.5;
+    let cy = h as f32 * 0.5;
+    let radius = (w.min(h) as f32 * (WHEEL_CURSOR_DIAMETER_FRAC * 0.5)).max(16.0);
+    let dx = cursor_client[0] as f32 - cx;
+    let dy = cursor_client[1] as f32 - cy;
+    let dist = dx.hypot(dy);
+    let (clamped_dx, clamped_dy, clamped_pos, effective_dist) = if dist > radius {
+        let scale = radius / dist;
+        let cdx = dx * scale;
+        let cdy = dy * scale;
+        // Truncate offsets toward the center so the integer pixel never lands
+        // outside `radius` and triggers repeated SetCursorPos corrections.
+        let pos = [(cx + cdx.trunc()) as i32, (cy + cdy.trunc()) as i32];
+        (cdx, cdy, pos, radius)
+    } else {
+        (dx, dy, cursor_client, dist)
+    };
+    let deadzone = (radius * WHEEL_CURSOR_DEADZONE_FRAC).max(4.0);
+    if effective_dist < deadzone {
+        return (clamped_pos, [0.0, 0.0]);
+    }
+    let ux = clamped_dx / effective_dist;
+    let uy = -clamped_dy / effective_dist;
+    let t = ((effective_dist - deadzone) / (radius - deadzone).max(1.0)).clamp(0.0, 1.0);
+    // Lift outside the center deadzone past the game's ~0.24 stick deadzone so
+    // pointing anywhere in a sector reliably highlights that wheel slice.
+    let mag = 0.35 + 0.65 * t;
+    (clamped_pos, [ux * mag, uy * mag])
+}
+
+fn sample_wheel_cursor(hwnd: HWND) -> Option<[f32; 2]> {
+    if hwnd.is_null() {
+        return None;
+    }
+    // SAFETY: plain Win32 client-rect and cursor queries for our foreground window.
+    unsafe {
+        let mut rect = RECT::default();
+        if wm::GetClientRect(hwnd, &mut rect) == 0 || rect.right <= 0 || rect.bottom <= 0 {
+            return None;
+        }
+        let mut pt = POINT::default();
+        if wm::GetCursorPos(&mut pt) == 0
+            || windows_sys::Win32::Graphics::Gdi::ScreenToClient(hwnd, &mut pt) == 0
+        {
+            return None;
+        }
+        let client_pos = [pt.x, pt.y];
+        let (clamped_pos, stick) = wheel_cursor_stick(client_pos, [rect.right, rect.bottom]);
+        if clamped_pos != client_pos {
+            let mut screen_pt = POINT { x: clamped_pos[0], y: clamped_pos[1] };
+            if windows_sys::Win32::Graphics::Gdi::ClientToScreen(hwnd, &mut screen_pt) != 0 {
+                let _ = wm::SetCursorPos(screen_pt.x, screen_pt.y);
+            }
+        }
+        Some(stick)
+    }
+}
 
 fn center_cursor_in_window(hwnd: HWND) {
     if hwnd.is_null() {
@@ -7564,5 +7650,38 @@ pub(crate) mod tests {
         assert!(drive(320, Seat::BoatDriver, false) > 0.0);
         assert_eq!(drive(330, Seat::BoatDriver, true), 1.0);
         assert_eq!(drive(340, Seat::BoatDriver, false), 0.0);
+    }
+
+    #[test]
+    fn wheel_cursor_stick_clamps_to_circle_and_aims_by_center_diagonal() {
+        let size = [1920, 1080];
+        let center = [960, 540];
+        let radius = 1080.0 * (WHEEL_CURSOR_DIAMETER_FRAC * 0.5);
+        assert!(radius * 2.0 < 1080.0 * 0.5, "wheel circle diameter must be slightly under 50% of screen");
+
+        // Exact center stays inside deadzone -> neutral stick.
+        let (pos, stick) = wheel_cursor_stick(center, size);
+        assert_eq!(pos, center);
+        assert_eq!(stick, [0.0, 0.0]);
+
+        // Inside the circle, top-right diagonal (dx = +100, dy = -100 in screen coords -> +X, +Y stick).
+        let (pos, stick) = wheel_cursor_stick([960 + 100, 540 - 100], size);
+        assert_eq!(pos, [960 + 100, 540 - 100]);
+        assert!(stick[0] > 0.35 && stick[1] > 0.35);
+        assert!((stick[0] - stick[1]).abs() < 1e-4, "45° diagonal must have equal X and Y");
+
+        // Moving closer to center while still in top-right quadrant still aims top-right.
+        let (pos_inner, stick_inner) = wheel_cursor_stick([960 + 40, 540 - 40], size);
+        assert_eq!(pos_inner, [960 + 40, 540 - 40]);
+        assert!(stick_inner[0] > 0.25 && stick_inner[1] > 0.25);
+        assert!((stick_inner[0] - stick_inner[1]).abs() < 1e-4);
+
+        // Far outside the circle on bottom-left diagonal -> clamped to circle perimeter, full magnitude.
+        let (clamped, stick_far) = wheel_cursor_stick([960 - 500, 540 + 500], size);
+        let cdist = ((clamped[0] - 960) as f32).hypot((clamped[1] - 540) as f32);
+        assert!(cdist <= radius + 0.01, "clamped cursor must stay inside circle (dist={cdist}, r={radius})");
+        assert!(cdist >= radius - 2.0, "clamped cursor must sit on circle boundary");
+        assert!((stick_far[0] + std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-3);
+        assert!((stick_far[1] + std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-3);
     }
 }
