@@ -3814,7 +3814,9 @@ fn show_arrow() {
 
 // Run on the window thread even when a subclass consumes WM_SETCURSOR.
 // Read the current state on delivery so a rapid close cannot strand a cursor.
-const WM_MENU_CURSOR: u32 = wm::WM_APP + 0x4d;
+// Keep clear of `suspect_gpu::host`'s `WM_APP + 0x4C..=0x4E` display-mode messages
+// (otherwise `suspect_gpu::alt_enter` intercepts `WM_MENU_CURSOR` before `window_message`).
+const WM_MENU_CURSOR: u32 = wm::WM_APP + 0x50;
 static MENU_WINDOW: AtomicUsize = AtomicUsize::new(0);
 thread_local! {
     static MENU_CHILD: Cell<HWND> = const { Cell::new(std::ptr::null_mut()) };
@@ -6470,6 +6472,15 @@ pub(crate) mod tests {
             assert_eq!(captured.load(Acquire), 0);
             swallowed.fetch_and(0, Relaxed);
         }
+    }
+
+    #[test]
+    fn menu_cursor_message_does_not_collide_with_display_mode_messages() {
+        let hwnd = 0x1234usize as *mut std::ffi::c_void;
+        assert!(
+            !suspect_gpu::alt_enter(hwnd, WM_MENU_CURSOR, hwnd as usize, 0),
+            "WM_MENU_CURSOR must not be intercepted by suspect_gpu::alt_enter"
+        );
     }
 
     #[test]
