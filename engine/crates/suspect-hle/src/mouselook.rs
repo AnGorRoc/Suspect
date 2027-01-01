@@ -1099,18 +1099,24 @@ struct MouseBatch {
     /// The counts and packets of a real mouse, for the prompts.
     hand_counts: u32,
     hand_packets: u32,
+    /// The counts and packets of an injected/virtual mouse (e.g. Artemis/Apollo).
+    injected_counts: u32,
+    injected_packets: u32,
 }
 
 impl MouseBatch {
     /// `injected`: no device is behind the packet, so another program sent it
-    /// (a pad mapped to the mouse).
+    /// (a remote/virtual mouse like Artemis/Apollo, or a pad mapped to the mouse).
     fn add(&mut self, dx: i32, dy: i32, injected: bool) {
         if dx == 0 && dy == 0 {
             return;
         }
         self.moved = true;
-        if !injected {
-            let counts = dx.unsigned_abs().saturating_add(dy.unsigned_abs());
+        let counts = dx.unsigned_abs().saturating_add(dy.unsigned_abs());
+        if injected {
+            self.injected_counts = self.injected_counts.saturating_add(counts);
+            self.injected_packets = self.injected_packets.saturating_add(1);
+        } else {
             self.hand_counts = self.hand_counts.saturating_add(counts);
             self.hand_packets = self.hand_packets.saturating_add(1);
         }
@@ -1126,7 +1132,12 @@ impl MouseBatch {
         crate::vehicle::note_mouse_motion(self.dx, self.dy);
         // The prompts go to keyboard/mouse once a hand moves the mouse, not
         // on a desk's knock.
-        crate::modules::gameinput::mouse_moved(self.hand_counts, self.hand_packets);
+        crate::modules::gameinput::mouse_moved(
+            self.hand_counts,
+            self.hand_packets,
+            self.injected_counts,
+            self.injected_packets,
+        );
         if STICK_ROUTED.load(Ordering::Relaxed) {
             STICK_DELTA.add(self.dx, self.dy);
         } else {
@@ -2368,6 +2379,7 @@ mod tests {
         }
         assert_eq!((injected.dx, injected.dy, injected.moved), (100, 100, true));
         assert_eq!((injected.hand_counts, injected.hand_packets), (0, 0));
+        assert_eq!((injected.injected_counts, injected.injected_packets), (200, 100));
         injected.add(-3, 4, false);
         assert_eq!((injected.hand_counts, injected.hand_packets), (7, 1));
         assert!(!MouseBatch::default().moved);

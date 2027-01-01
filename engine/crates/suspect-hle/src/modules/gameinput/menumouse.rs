@@ -293,19 +293,19 @@ impl Ui {
         }
     }
 
-    fn note_move_xy(&mut self, x: i32, y: i32) -> bool {
+    fn note_move_delta(&mut self, x: i32, y: i32) -> Option<(i32, i32)> {
         match self.last_xy {
             None => {
                 self.last_xy = Some((x, y));
-                false
+                None
             }
             Some((lx, ly)) => {
                 let (dx, dy) = (x - lx, y - ly);
                 if dx * dx + dy * dy >= MAP_CURSOR_ACTIVATE_SQ {
                     self.last_xy = Some((x, y));
-                    true
+                    Some((dx, dy))
                 } else {
-                    false
+                    None
                 }
             }
         }
@@ -402,8 +402,11 @@ pub(super) fn window_message(mode: UiMode, hwnd: *mut std::ffi::c_void, message:
             if map {
                 ui.map_move_buttons(wparam);
                 let already_active = map_cursor_active();
-                let moved_enough = ui.note_move_xy(at.0, at.1);
-                if !already_active && !moved_enough && !ui.lmb.down && !ui.mmb.down {
+                let delta = ui.note_move_delta(at.0, at.1);
+                if let Some((dx, dy)) = delta {
+                    super::menu_mouse_moved(dx, dy);
+                }
+                if !already_active && delta.is_none() && !ui.lmb.down && !ui.mmb.down {
                     return false;
                 }
                 if size.is_some() {
@@ -423,6 +426,9 @@ pub(super) fn window_message(mode: UiMode, hwnd: *mut std::ffi::c_void, message:
                     }
                 }
             } else if size.is_some() {
+                if let Some((dx, dy)) = ui.note_move_delta(at.0, at.1) {
+                    super::menu_mouse_moved(dx, dy);
+                }
                 place(norm);
             }
         }
@@ -709,10 +715,10 @@ mod tests {
     fn stationary_mouse_does_not_steal_map_cursor_and_pad_yields_it_back() {
         let _guard = lock(&CURSOR_TEST);
         let mut ui = Ui::default();
-        assert!(!ui.note_move_xy(500, 300));
-        assert!(!ui.note_move_xy(500, 300));
-        assert!(!ui.note_move_xy(501, 300));
-        assert!(ui.note_move_xy(503, 300));
+        assert_eq!(ui.note_move_delta(500, 300), None);
+        assert_eq!(ui.note_move_delta(500, 300), None);
+        assert_eq!(ui.note_move_delta(501, 300), None);
+        assert_eq!(ui.note_move_delta(503, 300), Some((3, 0)));
 
         set_map_cursor_active(true);
         ZOOM_WHEEL.store(120, Ordering::Relaxed);

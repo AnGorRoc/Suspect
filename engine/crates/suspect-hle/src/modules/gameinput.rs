@@ -95,11 +95,82 @@ pub(crate) fn aircraft_pad_input() -> AircraftPadInput {
     AircraftPadInput::default()
 }
 
-/// Called from `mouselook` when raw mouse motion exceeds the hand-motion threshold.
-pub(crate) fn mouse_moved(counts: u32, packets: u32) {
-    if counts >= 12 && packets >= 2 {
+/// The mouse tells that it is in use once it moves this many counts
+/// (|x| + |y|), in this many packets at least, within [`MOUSE_WINDOW`]: a
+/// hand on it, not a desk's knock or a sensor's jitter.
+const MOUSE_COUNTS: u32 = 60;
+const MOUSE_PACKETS: u32 = 4;
+const MOUSE_WINDOW: Duration = Duration::from_millis(300);
+
+#[derive(Default)]
+struct MouseMotion {
+    since: Option<Instant>,
+    counts: u32,
+    packets: u32,
+}
+
+impl MouseMotion {
+    fn add(&mut self, counts: u32, packets: u32, now: Instant) -> bool {
+        if packets == 0 {
+            return false;
+        }
+        if self.since.is_none_or(|since| now.saturating_duration_since(since) > MOUSE_WINDOW) {
+            *self = MouseMotion { since: Some(now), counts: 0, packets: 0 };
+        }
+        self.counts = self.counts.saturating_add(counts);
+        self.packets = self.packets.saturating_add(packets);
+        if self.counts >= MOUSE_COUNTS && self.packets >= MOUSE_PACKETS {
+            *self = MouseMotion::default();
+            return true;
+        }
+        false
+    }
+}
+
+static MOUSE_MOTION: Mutex<MouseMotion> = Mutex::new(MouseMotion { since: None, counts: 0, packets: 0 });
+
+/// Called from `mouselook` with raw mouse motion counts and packets.
+/// `injected_*` covers virtual/remote mice (e.g. Artemis/Apollo) with
+/// `hDevice == null`, accepted when no gamepad is actively in use.
+pub(crate) fn mouse_moved(
+    hand_counts: u32,
+    hand_packets: u32,
+    injected_counts: u32,
+    injected_packets: u32,
+) {
+    if last_input() == Some(LastInput::KeyboardMouse) {
+        return;
+    }
+    if hand_packets != 0 && lock(&MOUSE_MOTION).add(hand_counts, hand_packets, Instant::now()) {
+        note_kbm_activity();
+    } else if injected_packets != 0
+        && !ACTIVITY.any_recent(now())
+        && lock(&MOUSE_MOTION).add(injected_counts, injected_packets, Instant::now())
+    {
         note_kbm_activity();
     }
+}
+
+/// Deliberate cursor motion in the title's menus or map (`WM_MOUSEMOVE`).
+pub(super) fn menu_mouse_moved(dx: i32, dy: i32) {
+    let counts = dx.unsigned_abs().saturating_add(dy.unsigned_abs());
+    if counts != 0
+        && !ACTIVITY.any_recent(now())
+        && last_input() != Some(LastInput::KeyboardMouse)
+        && lock(&MOUSE_MOTION).add(counts, 1, Instant::now())
+    {
+        note_kbm_activity();
+    }
+}
+
+/// Keys that say nothing of a keyboard in the player's hands: Print Screen,
+/// Windows/menu keys, Alt (Alt-Tab), browser/volume/media keys, Windows'
+/// gamepad virtual keys (`0xC3..=0xDA`), and IME/typed-char stand-ins.
+fn says_keyboard(virtual_key: u8) -> bool {
+    !matches!(
+        virtual_key,
+        0x2C | 0x5B..=0x5D | 0xA4 | 0xA5 | 0xA6..=0xB7 | 0xC3..=0xDA | 0xE5 | 0xE7 | 0xFF
+    )
 }
 mod taps;
 mod playstation;
@@ -417,6 +488,8 @@ pub fn set_input_source_hook(hook: fn(LastInput)) {
 pub(crate) fn note_input(input: LastInput) {
     let prev = LAST_INPUT.swap(input.code(), Ordering::Relaxed);
     if prev != input.code() {
+        #[cfg(windows)]
+        suspect_game::prompts::hook::note_switch();
         let hook = *lock(&INPUT_SOURCE_HOOK);
         if let Some(hook) = hook {
             hook(input);
@@ -425,11 +498,15 @@ pub(crate) fn note_input(input: LastInput) {
 }
 
 pub(super) fn note_kbm_activity() {
-    if !mouse::mnk_enabled() || !mixed_input_enabled() {
+    if !mouse::mnk_enabled() {
         return;
     }
-    ACTIVITY.clear_all();
-    note_input(LastInput::KeyboardMouse);
+    if mixed_input_enabled() {
+        ACTIVITY.clear_all();
+        note_input(LastInput::KeyboardMouse);
+    } else if !ACTIVITY.any_recent(now()) {
+        note_input(LastInput::KeyboardMouse);
+    }
 }
 
 fn note_pad_activity(slot: usize, pad: &PadState, kind: LastInput) {
@@ -439,9 +516,7 @@ fn note_pad_activity(slot: usize, pad: &PadState, kind: LastInput) {
             HOST_PAD_USED.store(true, Ordering::Relaxed);
             tracing::debug!(slot, "input: first activity on a host pad");
         }
-        if mixed_input_enabled() {
-            note_input(kind);
-        }
+        note_input(kind);
     }
 }
 
@@ -1561,8 +1636,9 @@ impl State {
             && !mnk_disabled
             && !pad_pressed_now
             && keys.iter().any(|k| {
-                !self.prev_vks.contains(&k.virtual_key)
-                    || matches!(k.virtual_key, b'W' | b'A' | b'S' | b'D')
+                says_keyboard(k.virtual_key)
+                    && (!self.prev_vks.contains(&k.virtual_key)
+                        || matches!(k.virtual_key, b'W' | b'A' | b'S' | b'D'))
             });
         self.prev_vks.clear();
         self.prev_vks.extend(keys.iter().map(|k| k.virtual_key));

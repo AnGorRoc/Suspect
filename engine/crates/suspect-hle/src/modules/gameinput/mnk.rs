@@ -4128,7 +4128,7 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
                 | wm::WM_MOUSEWHEEL
         )
     {
-        super::note_input(super::LastInput::KeyboardMouse);
+        super::note_kbm_activity();
     }
     // The title's menus and map: the mouse is theirs. The menus show the
     // arrow; the map has its own pointer, its circle.
